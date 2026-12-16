@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 
 from . import schemas, yamlio
@@ -18,6 +19,9 @@ DEFAULT_MERMAID_CDN = {
     "url": "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js",
     "integrity": "sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F",
 }
+
+# SRI のハッシュ（sha256/384/512 と base64。空白区切りで複数可）。
+SRI_RE = re.compile(r"^(sha256|sha384|sha512)-[A-Za-z0-9+/]+={0,2}( +(sha256|sha384|sha512)-[A-Za-z0-9+/]+={0,2})*$")
 
 DEFAULTS = {
     "sdf_version": 1,
@@ -123,6 +127,16 @@ def load_project(start: str | None, issues: Issues | None = None) -> Project:
     if not schemas.validate(schemas.CONFIG_SCHEMA, data, issues=iss, layer=2, file=CONFIG_NAME,
                             positions=pos, rule_prefix="config"):
         raise ConfigError("\n".join(i.human() for i in iss.errors))
+    cdn = data.get("mermaid_cdn")
+    if cdn is not None:
+        integrity = cdn.get("integrity")
+        if not isinstance(integrity, str) or not SRI_RE.match(integrity.strip()):
+            path = ("mermaid_cdn", "integrity") if "integrity" in cdn else ("mermaid_cdn",)
+            iss.error(2, "config.mermaid_integrity",
+                      "mermaid_cdn の配信元を変えるときは、SRI のハッシュ（sha256-…・sha384-…・sha512-…）を "
+                      "integrity に必ず指定してください。版を固定するための決まりです",
+                      file=CONFIG_NAME, path=path, positions=pos)
+            raise ConfigError("\n".join(i.human() for i in iss.errors))
     cfg = dict(DEFAULTS)
     cfg.update(data)
     proj = Project(root_dir=root, config=cfg)

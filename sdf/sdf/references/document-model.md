@@ -28,9 +28,10 @@
 | `svg_rules_override` | null | SVG 変換ルールのスタイル上書き（Markdown）。`diagram pending` が標準ルールの後に出す。プロジェクト内のファイルに限る |
 | `diagram_model` | null | `diagram commit` でロックに記録するモデル名の既定値 |
 | `ignore` | [] | 孤立ファイル検出から外すパス（前方一致） |
-| `mermaid_cdn` | mermaid@13.0.0 | `{url, integrity}`。HTML の「Mermaidで描画」で読み込む mermaid.js |
+| `mermaid_cdn` | mermaid@13.0.0（版固定・SRI 付き） | `{url, integrity}`。HTML の「Mermaidで描画」で読み込む mermaid.js。上書きするときは `integrity` に SRI のハッシュ（`sha256-`・`sha384-`・`sha512-` と base64）が必須で、ないと設定エラー（`config.mermaid_integrity`） |
 
 パスはすべて設定ファイルからの相対パス。`..` でプロジェクトの外に出るパス、絶対パス、プロジェクトの外を指すシンボリックリンクは設定エラー（終了コード 2）になる。
+設定エラーがあると validate・build などすべてのコマンドが止まる（出力もしない）。
 マニフェストの `file`・`children` やフォーマットのファイルも同じで、シンボリックリンクはたどった先で判定する。
 
 ## マニフェスト

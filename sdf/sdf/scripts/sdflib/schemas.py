@@ -150,8 +150,8 @@ CONFIG_SCHEMA: dict = {
         "ignore": {"type": "array", "items": {"type": "string"}},
         "mermaid_cdn": {
             "type": "object",
-            "required": ["url", "integrity"],
-            "properties": {"url": {"type": "string", "pattern": "^https://"}, "integrity": {"type": "string"}},
+            "required": ["url"],
+            "properties": {"url": {"type": "string", "pattern": "^https://"}, "integrity": {}},
             "additionalProperties": False,
         },
     },
