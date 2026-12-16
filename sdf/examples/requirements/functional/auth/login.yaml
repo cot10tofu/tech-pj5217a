@@ -1,0 +1,26 @@
+title: ログイン
+req_id: REQ-001
+priority: must
+blocks:
+  - type: text
+    body: 利用者は利用者番号とパスワードでログインできること。5回続けて失敗したら `30分` ロックする。
+  - type: diagram
+    name: flow
+    caption: ログインの流れ
+    source: |
+      flowchart TD
+        A[ログイン画面] --> B{認証OK?}
+        B -->|はい| C([トップ画面])
+        B -->|いいえ| D[エラー表示]
+        D --> A
+  - type: acceptance
+    name: ac
+    id: AC-1
+    criteria:
+      - given: 正しい利用者番号とパスワード
+        when: ログインする
+        then: トップ画面が表示される
+      - given: 誤ったパスワード
+        when: 5回続けてログインする
+        then: アカウントが30分ロックされる
+    remarks: ロック中のログインは常に失敗とし、理由は画面に出さない。

@@ -1,0 +1,4 @@
+title: 機能要件
+blocks:
+  - type: text
+    body: 利用者が画面から行う操作の要件をまとめる。

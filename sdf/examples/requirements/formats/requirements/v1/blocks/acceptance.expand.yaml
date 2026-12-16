@@ -1,0 +1,11 @@
+# acceptance ブロック -> 基本ブロックへの展開ルール
+- type: table
+  caption: "受入条件 {{id}}"
+  columns: ["No.", "前提", "操作", "期待結果"]
+  rows:
+    $each: criteria
+    $do: ["{{$number}}", "{{given}}", "{{when}}", "{{then}}"]
+- $if: remarks
+  $then:
+    type: note
+    body: "{{remarks}}"

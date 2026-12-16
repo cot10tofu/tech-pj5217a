@@ -1,0 +1,12 @@
+# ルートマニフェスト（順番と階層だけを持つ）
+document:
+  title: 図書貸出システム 要件定義書
+  format: requirements/v1
+  id: library-requirements
+children:
+  - file: overview/intro.yaml
+  - file: functional/_section.yaml
+    children: functional/manifest.yaml
+  - file: nonfunctional/_section.yaml
+    children:
+      - file: nonfunctional/performance.yaml

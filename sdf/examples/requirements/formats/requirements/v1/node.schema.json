@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["title"],
+  "properties": {
+    "title": {"type": "string"},
+    "blocks": {"type": "array"},
+    "req_id": {"type": "string", "pattern": "^REQ-[0-9]{3}$"},
+    "priority": {"enum": ["must", "should", "could"]},
+    "depends_on": {"type": "array", "items": {"type": "string", "x-sdf-ref": true}}
+  },
+  "dependencies": {"priority": ["req_id"], "depends_on": ["req_id"]},
+  "additionalProperties": false
+}

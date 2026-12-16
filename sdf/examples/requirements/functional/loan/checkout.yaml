@@ -1,0 +1,20 @@
+title: 貸出
+req_id: REQ-003
+priority: must
+depends_on: [REQ-001]
+blocks:
+  - type: text
+    body: ログイン済み（[[REQ-001]]）の利用者は、資料を貸出予約できること。
+  - type: table
+    caption: 貸出の上限
+    columns: [利用者区分, 冊数, 期間（日）]
+    rows:
+      - [一般, 10, 14]
+      - [学生, 5, 14]
+      - [職員, 20, 30]
+  - type: list
+    ordered: true
+    items:
+      - 資料を検索する
+      - 予約ボタンを押す
+      - 窓口で受け取る

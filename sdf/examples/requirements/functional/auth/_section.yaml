@@ -1,0 +1,4 @@
+title: 認証
+blocks:
+  - type: text
+    body: 利用者の本人確認に関する要件。

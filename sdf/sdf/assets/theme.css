@@ -1,0 +1,159 @@
+/* SDF 標準テーマ。プロジェクトの theme（設定ファイル）で上書きできる。
+   後半に SVG 図のクラス定義（references/svg-rules.md のクラス一覧と一致）を含む。 */
+
+:root {
+  --sdf-fg: #1f2328;
+  --sdf-fg-muted: #59636e;
+  --sdf-bg: #ffffff;
+  --sdf-bg-soft: #f6f8fa;
+  --sdf-border: #d1d9e0;
+  --sdf-accent: #0969da;
+  --sdf-accent-soft: #ddf4ff;
+  --sdf-warn: #9a6700;
+  --sdf-warn-soft: #fff8c5;
+  --sdf-danger: #d1242f;
+  --sdf-danger-soft: #ffebe9;
+  --sdf-ok-soft: #dafbe1;
+  --sdf-font: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --sdf-mono: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+
+  /* 図の色（SVG のクラスから参照する） */
+  --sdf-d-node-fill: #eef4ff;
+  --sdf-d-node-stroke: #3b6fd8;
+  --sdf-d-start-fill: #e7f7ec;
+  --sdf-d-start-stroke: #2f8f4e;
+  --sdf-d-decision-fill: #fff6dd;
+  --sdf-d-decision-stroke: #b7861d;
+  --sdf-d-data-fill: #f3effc;
+  --sdf-d-data-stroke: #7a55c7;
+  --sdf-d-group-fill: #f8f9fb;
+  --sdf-d-group-stroke: #9aa5b1;
+  --sdf-d-note-fill: #fffbe6;
+  --sdf-d-note-stroke: #c9a227;
+  --sdf-d-emph-fill: #ffe9e6;
+  --sdf-d-emph-stroke: #d1242f;
+  --sdf-d-edge: #57606a;
+  --sdf-d-text: #1f2328;
+  --sdf-d-text-muted: #59636e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sdf-fg: #e6edf3; --sdf-fg-muted: #9198a1; --sdf-bg: #0d1117; --sdf-bg-soft: #151b23;
+    --sdf-border: #3d444d; --sdf-accent: #4493f8; --sdf-accent-soft: #10284a;
+    --sdf-warn: #d29922; --sdf-warn-soft: #2e2510; --sdf-danger: #f85149; --sdf-danger-soft: #3a1618;
+    --sdf-d-node-fill: #15243f; --sdf-d-node-stroke: #6c9cf0; --sdf-d-start-fill: #12301d; --sdf-d-start-stroke: #4fbf72;
+    --sdf-d-decision-fill: #33280f; --sdf-d-decision-stroke: #d6a63b; --sdf-d-data-fill: #261d3d; --sdf-d-data-stroke: #a687e8;
+    --sdf-d-group-fill: #161b22; --sdf-d-group-stroke: #5b6672; --sdf-d-note-fill: #2e2810; --sdf-d-note-stroke: #c9a227;
+    --sdf-d-emph-fill: #3a1618; --sdf-d-emph-stroke: #f85149; --sdf-d-edge: #9198a1; --sdf-d-text: #e6edf3;
+    --sdf-d-text-muted: #9198a1;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--sdf-fg); background: var(--sdf-bg); font-family: var(--sdf-font); line-height: 1.75; font-size: 15px; }
+a { color: var(--sdf-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: var(--sdf-mono); font-size: .9em; background: var(--sdf-bg-soft); padding: .1em .35em; border-radius: 4px; }
+
+.sdf-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1280px; margin: 0 auto; }
+.sdf-toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 24px 16px; border-right: 1px solid var(--sdf-border); font-size: 13px; }
+.sdf-toc-title { font-weight: 700; margin-bottom: 8px; }
+.sdf-toc ol { list-style: none; margin: 0; padding-left: 12px; }
+.sdf-toc > ol { padding-left: 0; }
+.sdf-toc li { margin: 2px 0; }
+.sdf-toc a { color: var(--sdf-fg); }
+.sdf-doc { padding: 32px 40px 80px; min-width: 0; }
+.sdf-header h1 { font-size: 28px; margin: 0 0 4px; line-height: 1.4; }
+.sdf-subtitle { color: var(--sdf-fg-muted); font-size: 13px; margin-bottom: 24px; }
+.sdf-footer { margin-top: 48px; color: var(--sdf-fg-muted); font-size: 12px; }
+@media (max-width: 900px) {
+  .sdf-layout { display: block; }
+  .sdf-toc { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--sdf-border); }
+  .sdf-doc { padding: 24px 16px 64px; }
+}
+
+.sdf-section { margin-top: 28px; scroll-margin-top: 16px; }
+.sdf-section .sdf-section { margin-left: 0; }
+.sdf-title { line-height: 1.45; margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--sdf-border); }
+h2.sdf-title { font-size: 22px; } h3.sdf-title { font-size: 19px; } h4.sdf-title { font-size: 17px; }
+h5.sdf-title, h6.sdf-title { font-size: 15px; border-bottom: 0; }
+.sdf-key { display: inline-block; font-family: var(--sdf-mono); font-size: .72em; font-weight: 600; color: var(--sdf-accent); background: var(--sdf-accent-soft); border-radius: 4px; padding: 0 .45em; margin-right: .5em; vertical-align: .12em; }
+
+.sdf-meta { border-collapse: collapse; font-size: 13px; margin: 0 0 12px; }
+.sdf-meta th { text-align: left; font-weight: 600; color: var(--sdf-fg-muted); padding: 2px 14px 2px 0; white-space: nowrap; }
+.sdf-meta td { padding: 2px 0; }
+
+.sdf-text { margin: 10px 0; }
+.sdf-list ul, .sdf-list ol { margin: 8px 0; padding-left: 1.6em; }
+.sdf-table-wrap { overflow-x: auto; margin: 12px 0; }
+.sdf-table { border-collapse: collapse; min-width: 50%; font-size: 14px; }
+.sdf-table caption { caption-side: top; text-align: left; font-weight: 600; padding-bottom: 4px; }
+.sdf-table th, .sdf-table td { border: 1px solid var(--sdf-border); padding: 6px 10px; vertical-align: top; text-align: left; }
+.sdf-table thead th { background: var(--sdf-bg-soft); }
+
+.sdf-code { margin: 12px 0; }
+.sdf-code-caption { font-size: 13px; color: var(--sdf-fg-muted); margin-bottom: 4px; }
+.sdf-code pre, .sdf-mermaid-src { background: var(--sdf-bg-soft); border: 1px solid var(--sdf-border); border-radius: 6px; padding: 12px 14px; overflow: auto; font-family: var(--sdf-mono); font-size: 13px; line-height: 1.55; margin: 0; }
+.sdf-code pre code { background: none; padding: 0; font-size: inherit; }
+
+.sdf-note { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--sdf-accent); background: var(--sdf-accent-soft); border-radius: 0 6px 6px 0; }
+.sdf-note p { margin: 0; }
+.sdf-note-label { display: block; font-size: 12px; font-weight: 700; color: var(--sdf-accent); }
+.sdf-note-warning { border-left-color: var(--sdf-warn); background: var(--sdf-warn-soft); }
+.sdf-note-warning .sdf-note-label { color: var(--sdf-warn); }
+.sdf-note-danger { border-left-color: var(--sdf-danger); background: var(--sdf-danger-soft); }
+.sdf-note-danger .sdf-note-label { color: var(--sdf-danger); }
+
+.sdf-ref { border-bottom: 1px dotted currentColor; }
+.sdf-ref:hover { text-decoration: none; border-bottom-style: solid; }
+.sdf-ref-broken { color: var(--sdf-danger); }
+.sdf-refby { margin: 14px 0 0; font-size: 13px; color: var(--sdf-fg-muted); }
+.sdf-refby-label { font-weight: 600; }
+.sdf-refby ul { display: inline; list-style: none; padding: 0; margin: 0 0 0 8px; }
+.sdf-refby li { display: inline; margin-right: 12px; }
+.sdf-warning { font-size: 13px; color: var(--sdf-warn); background: var(--sdf-warn-soft); padding: 6px 10px; border-radius: 6px; margin: 8px 0; }
+
+.sdf-figure { margin: 16px 0; }
+.sdf-figure figcaption { font-size: 13px; color: var(--sdf-fg-muted); text-align: center; margin-top: 6px; }
+.sdf-svg { overflow-x: auto; text-align: center; }
+.sdf-svg svg { max-width: 100%; height: auto; }
+.sdf-mermaid { margin-top: 8px; font-size: 13px; }
+.sdf-mermaid summary { cursor: pointer; color: var(--sdf-fg-muted); }
+.sdf-mermaid-render { margin: 8px 0; font: inherit; padding: 3px 12px; border: 1px solid var(--sdf-border); border-radius: 6px; background: var(--sdf-bg-soft); color: var(--sdf-fg); cursor: pointer; }
+.sdf-mermaid-out { overflow-x: auto; }
+
+/* ------------------------------------------------------------------ */
+/* SVG 図のクラス（AI は色やフォントを直接書かず、これらのクラスだけを使う） */
+
+.sdf-svg svg { font-family: var(--sdf-font); }
+.sdf-svg .sdf-bg { fill: transparent; stroke: none; }
+
+.sdf-svg .sdf-node { fill: var(--sdf-d-node-fill); stroke: var(--sdf-d-node-stroke); stroke-width: 1.5; }
+.sdf-svg .sdf-node-start,
+.sdf-svg .sdf-node-end { fill: var(--sdf-d-start-fill); stroke: var(--sdf-d-start-stroke); stroke-width: 1.5; }
+.sdf-svg .sdf-node-decision { fill: var(--sdf-d-decision-fill); stroke: var(--sdf-d-decision-stroke); stroke-width: 1.5; }
+.sdf-svg .sdf-node-data { fill: var(--sdf-d-data-fill); stroke: var(--sdf-d-data-stroke); stroke-width: 1.5; }
+.sdf-svg .sdf-node-actor { fill: var(--sdf-d-node-fill); stroke: var(--sdf-d-node-stroke); stroke-width: 1.5; }
+.sdf-svg .sdf-node-group { fill: var(--sdf-d-group-fill); stroke: var(--sdf-d-group-stroke); stroke-width: 1; stroke-dasharray: 4 3; }
+.sdf-svg .sdf-node-note { fill: var(--sdf-d-note-fill); stroke: var(--sdf-d-note-stroke); stroke-width: 1; }
+.sdf-svg .sdf-node-emph { fill: var(--sdf-d-emph-fill); stroke: var(--sdf-d-emph-stroke); stroke-width: 2; }
+.sdf-svg .sdf-node-muted { fill: var(--sdf-bg-soft); stroke: var(--sdf-d-group-stroke); stroke-width: 1; }
+
+.sdf-svg .sdf-label { fill: var(--sdf-d-text); font-size: 14px; }
+.sdf-svg .sdf-label-sm { fill: var(--sdf-d-text); font-size: 12px; }
+.sdf-svg .sdf-label-edge { fill: var(--sdf-d-text-muted); font-size: 12px; }
+.sdf-svg .sdf-label-title { fill: var(--sdf-d-text); font-size: 14px; font-weight: 700; }
+.sdf-svg .sdf-label-strong { font-weight: 700; }
+.sdf-svg .sdf-label-muted { fill: var(--sdf-d-text-muted); }
+
+.sdf-svg .sdf-edge { fill: none; stroke: var(--sdf-d-edge); stroke-width: 1.5; }
+.sdf-svg .sdf-edge-dashed { fill: none; stroke: var(--sdf-d-edge); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.sdf-svg .sdf-edge-thick { fill: none; stroke: var(--sdf-d-edge); stroke-width: 3; }
+.sdf-svg .sdf-edge-return { fill: none; stroke: var(--sdf-d-edge); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.sdf-svg .sdf-lifeline { fill: none; stroke: var(--sdf-d-group-stroke); stroke-width: 1; stroke-dasharray: 3 3; }
+.sdf-svg .sdf-activation { fill: var(--sdf-bg-soft); stroke: var(--sdf-d-edge); stroke-width: 1; }
+.sdf-svg .sdf-arrowhead { fill: var(--sdf-d-edge); stroke: none; }
+.sdf-svg .sdf-arrowhead-open { fill: none; stroke: var(--sdf-d-edge); stroke-width: 1.5; }
+.sdf-svg .sdf-dot { fill: var(--sdf-d-edge); stroke: none; }

@@ -1,0 +1,14 @@
+title: はじめに
+blocks:
+  - type: text
+    body: |-
+      本書は **図書貸出システム** の要件を定める。
+      利用者の認証と貸出の流れを中心に、[[REQ-001]] から順に記述する。
+  - type: list
+    items:
+      - "対象: 市立図書館の利用者と職員"
+      - body: 範囲
+        items:
+          - 認証（[[REQ-001]]、[[REQ-002]]）
+          - 貸出（[[REQ-003]]）
+      - 用語は [JIS X 0001](https://www.jisc.go.jp/) に従う

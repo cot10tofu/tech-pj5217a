@@ -1,0 +1,18 @@
+# 要件定義フォーマット（サンプル）
+name: requirements
+version: v1
+title: 要件定義フォーマット
+reference_keys:
+  - field: req_id
+node_schema: node.schema.json
+display_fields:
+  - field: req_id
+    label: 要件ID
+  - field: priority
+    label: 優先度
+  - field: depends_on
+    label: 依存する要件
+blocks:
+  acceptance:
+    schema: blocks/acceptance.schema.json
+    expand: blocks/acceptance.expand.yaml

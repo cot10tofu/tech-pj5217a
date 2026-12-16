@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 304">
+  <title>パスワードリセットのやりとり</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="sdf-arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <g data-node="U">
+    <rect class="sdf-node" x="40" y="16" width="96" height="40" rx="6"/>
+    <text class="sdf-label" x="88" y="36" text-anchor="middle" dominant-baseline="central">利用者</text>
+    <path class="sdf-lifeline" d="M88,56 V288"/>
+  </g>
+  <g data-node="App">
+    <rect class="sdf-node" x="264" y="16" width="96" height="40" rx="6"/>
+    <text class="sdf-label" x="312" y="36" text-anchor="middle" dominant-baseline="central">システム</text>
+    <path class="sdf-lifeline" d="M312,56 V288"/>
+  </g>
+  <g data-edge="U->App">
+    <text class="sdf-label-edge" x="200" y="88" text-anchor="middle">リセット申請</text>
+    <path class="sdf-edge" d="M88,96 H312" marker-end="url(#arrow)"/>
+  </g>
+  <g data-edge="App->U">
+    <text class="sdf-label-edge" x="200" y="136" text-anchor="middle">リセット用メール</text>
+    <path class="sdf-edge-return" d="M312,144 H88" marker-end="url(#arrow)"/>
+  </g>
+  <g data-edge="U->App">
+    <text class="sdf-label-edge" x="200" y="184" text-anchor="middle">新しいパスワード</text>
+    <path class="sdf-edge" d="M88,192 H312" marker-end="url(#arrow)"/>
+  </g>
+  <g data-node="note1">
+    <rect class="sdf-node-note" x="56" y="224" width="288" height="40" rx="2"/>
+    <text class="sdf-label-sm" x="200" y="244" text-anchor="middle" dominant-baseline="central">リンクの有効期限は30分</text>
+  </g>
+</svg>

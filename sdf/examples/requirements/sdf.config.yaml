@@ -1,0 +1,10 @@
+# SDF の設定ファイル。パスはこのファイルからの相対パス。
+sdf_version: 1
+root: sdf.yaml
+formats_dir: formats
+output_dir: build
+diagrams_dir: diagrams
+theme: null
+svg_rules_override: null
+diagram_model: null
+ignore: []

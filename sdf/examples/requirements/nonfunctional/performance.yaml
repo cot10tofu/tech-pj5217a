@@ -1,0 +1,6 @@
+title: 応答時間
+req_id: REQ-101
+priority: should
+blocks:
+  - type: text
+    body: 検索画面の応答は **3秒以内**（[[REQ-003]] の操作を含む）とする。

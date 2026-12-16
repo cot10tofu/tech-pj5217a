@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 288">
+  <title>ログインの流れ</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="sdf-arrowhead" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <g data-node="A">
+    <rect class="sdf-node" x="96" y="16" width="128" height="40" rx="6"/>
+    <text class="sdf-label" x="160" y="36" text-anchor="middle" dominant-baseline="central">ログイン画面</text>
+  </g>
+  <g data-node="B">
+    <polygon class="sdf-node-decision" points="160,112 228,144 160,176 92,144"/>
+    <text class="sdf-label" x="160" y="144" text-anchor="middle" dominant-baseline="central">認証OK?</text>
+  </g>
+  <g data-node="C">
+    <rect class="sdf-node-start" x="104" y="232" width="112" height="40" rx="20"/>
+    <text class="sdf-label" x="160" y="252" text-anchor="middle" dominant-baseline="central">トップ画面</text>
+  </g>
+  <g data-node="D">
+    <rect class="sdf-node-emph" x="304" y="124" width="112" height="40" rx="6"/>
+    <text class="sdf-label" x="360" y="144" text-anchor="middle" dominant-baseline="central">エラー表示</text>
+  </g>
+  <g data-edge="A->B">
+    <path class="sdf-edge" d="M160,56 V112" marker-end="url(#arrow)"/>
+  </g>
+  <g data-edge="B->C">
+    <path class="sdf-edge" d="M160,176 V232" marker-end="url(#arrow)"/>
+    <text class="sdf-label-edge" x="168" y="204" dominant-baseline="central">はい</text>
+  </g>
+  <g data-edge="B->D">
+    <path class="sdf-edge" d="M228,144 H304" marker-end="url(#arrow)"/>
+    <text class="sdf-label-edge" x="266" y="134" text-anchor="middle">いいえ</text>
+  </g>
+  <g data-edge="D->A">
+    <path class="sdf-edge" d="M360,124 V36 H224" marker-end="url(#arrow)"/>
+  </g>
+</svg>

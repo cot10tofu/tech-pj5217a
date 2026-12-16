@@ -1,0 +1,6 @@
+children:
+  - file: auth/_section.yaml
+    children:
+      - file: auth/login.yaml
+      - file: auth/password-reset.yaml
+  - file: loan/checkout.yaml
