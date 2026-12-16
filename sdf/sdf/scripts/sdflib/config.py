@@ -36,13 +36,48 @@ class ConfigError(Exception):
     pass
 
 
+class PathOutsideProject(ValueError):
+    """プロジェクトの外（シンボリックリンクの先を含む）を指すパス。"""
+
+    def __init__(self, rel: str):
+        super().__init__(f"パス {rel} はプロジェクトの外を指しています（シンボリックリンクの先も含めて、プロジェクト内にしてください）")
+        self.rel = rel
+
+
+FORMAT_IDENT_RE = r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$"
+
+
+def _is_within(path: str, base: str) -> bool:
+    return path == base or path.startswith(base.rstrip(os.sep) + os.sep)
+
+
 @dataclass
 class Project:
     root_dir: str
     config: dict = field(default_factory=dict)
 
-    def abs(self, rel: str) -> str:
-        return os.path.normpath(os.path.join(self.root_dir, rel))
+    def abs(self, rel: str, within: str | None = None) -> str:
+        """プロジェクトからの相対パスを絶対パスにする。
+
+        実パス（シンボリックリンクを解決した後）がプロジェクトの中、within を渡したときは
+        そのディレクトリの中にあることを確かめ、外なら PathOutsideProject を投げる。
+        ファイルを読む・書くときは必ずここを通す。
+        """
+        if os.path.isabs(rel) or rel.startswith(("\\", "/")):
+            raise PathOutsideProject(rel)
+        joined = os.path.normpath(os.path.join(self.root_dir, rel))
+        real = os.path.realpath(joined)
+        base = os.path.realpath(self.root_dir if within is None else os.path.join(self.root_dir, within))
+        if not _is_within(real, os.path.realpath(self.root_dir)) or not _is_within(real, base):
+            raise PathOutsideProject(rel)
+        return joined
+
+    def is_inside(self, rel: str, within: str | None = None) -> bool:
+        try:
+            self.abs(rel, within)
+            return True
+        except PathOutsideProject:
+            return False
 
     @property
     def root_manifest(self) -> str:
@@ -90,11 +125,15 @@ def load_project(start: str | None, issues: Issues | None = None) -> Project:
         raise ConfigError("\n".join(i.human() for i in iss.errors))
     cfg = dict(DEFAULTS)
     cfg.update(data)
-    for key in ("root", "formats_dir", "output_dir", "diagrams_dir"):
+    proj = Project(root_dir=root, config=cfg)
+    for key in ("root", "formats_dir", "output_dir", "diagrams_dir", "theme", "svg_rules_override"):
         v = cfg[key]
-        if os.path.isabs(v) or ".." in v.replace("\\", "/").split("/"):
-            raise ConfigError(f"{CONFIG_NAME}: {key} はプロジェクト内の相対パスにしてください")
-    return Project(root_dir=root, config=cfg)
+        if v is None:
+            continue
+        if os.path.isabs(v) or ".." in v.replace("\\", "/").split("/") or not proj.is_inside(v):
+            raise ConfigError(f"{CONFIG_NAME}: {key} はプロジェクト内の相対パスにしてください"
+                              "（.. やプロジェクトの外を指すシンボリックリンクは使えません）")
+    return proj
 
 
 def config_template() -> str:

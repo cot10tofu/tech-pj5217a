@@ -210,7 +210,7 @@ def render(ir: dict, project) -> str:
         "lang": E(docm.get("lang") or "ja"),
         "title": E(docm.get("title") or ""),
         "subtitle": E(subtitle),
-        "css": css.replace("</style", "<\\/style"),
+        "css": re.sub(r"</(?=style)", r"<\\/", css, flags=re.I),
         "toc": _toc(ir["nodes"]),
         "body": body,
         "script": _SCRIPT.replace("%CDN%", cdn),

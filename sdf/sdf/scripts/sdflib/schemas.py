@@ -39,7 +39,7 @@ ROOT_MANIFEST_SCHEMA: dict = {
             "required": ["title"],
             "properties": {
                 "title": {"type": "string", "minLength": 1},
-                "format": {"type": "string", "pattern": r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+                "format": {"type": "string", "pattern": r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$"},
                 "id": {"type": "string", "pattern": r"^[A-Za-z0-9_.-]+$"},
                 "lang": {"type": "string"},
                 "version": {"type": ["string", "number"]},

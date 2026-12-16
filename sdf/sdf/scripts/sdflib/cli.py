@@ -5,10 +5,11 @@ import argparse
 import json
 import os
 import posixpath
+import re
 import sys
 
-from . import __version__, context as ctxmod, diagrams, ir as irmod, model, render_html, render_md, yamlio
-from .config import CONFIG_NAME, ConfigError, Project, config_template, load_project
+from . import __version__, context as ctxmod, diagrams, inline, ir as irmod, model, render_html, render_md, yamlio
+from .config import CONFIG_NAME, FORMAT_IDENT_RE, ConfigError, PathOutsideProject, Project, config_template, load_project
 from .issues import Issues
 
 EXIT_OK, EXIT_INVALID, EXIT_USAGE = 0, 1, 2
@@ -58,6 +59,9 @@ def cmd_validate(args, project: Project) -> int:
     return EXIT_INVALID if doc.issues.has_errors(args.strict) else EXIT_OK
 
 
+OUTPUT_KINDS = {"html": "html", "md": "md", "markdown": "md", "ir": "ir", "json": "ir"}
+
+
 def cmd_build(args, project: Project) -> int:
     doc, infos = run_validation(project)
     if doc.issues.has_errors(args.strict):
@@ -65,28 +69,44 @@ def cmd_build(args, project: Project) -> int:
         if not args.json:
             _print("検証エラーがあるため出力しませんでした。validate のエラーを直してください。", err=True)
         return EXIT_INVALID
-    ir = irmod.build_ir(doc, infos)
-    out_dir = project.abs(args.out or project.output_dir)
-    os.makedirs(out_dir, exist_ok=True)
-    base = args.name or doc.meta.get("id") or "document"
     kinds = [k.strip() for k in args.to.split(",") if k.strip()]
-    written = []
-    for k in kinds:
+    unknown = [k for k in kinds if k not in OUTPUT_KINDS]
+    if not kinds or unknown:
+        _print(f"出力形式 {', '.join(unknown) or '(なし)'} はありません（html, md, ir）", err=True)
+        return EXIT_USAGE
+    base = args.name or doc.meta.get("id") or "document"
+    if not re.fullmatch(r"[^/\\:]+", base) or base in (".", ".."):
+        _print(f"出力ファイル名 {base} にはディレクトリを含められません", err=True)
+        return EXIT_USAGE
+    # --out は利用者がその場で指定する出力先なので、プロジェクトの外も許す。設定の output_dir は中だけ。
+    out_dir = os.path.abspath(os.path.join(project.root_dir, args.out)) if args.out else project.abs(project.output_dir)
+    ir = irmod.build_ir(doc, infos)
+    outputs = []
+    for k in dict.fromkeys(OUTPUT_KINDS[k] for k in kinds):
         if k == "html":
-            p = os.path.join(out_dir, base + ".html")
-            text = render_html.render(ir, project)
-        elif k in ("md", "markdown"):
-            p = os.path.join(out_dir, base + ".md")
-            text = render_md.render(ir)
-        elif k in ("ir", "json"):
-            p = os.path.join(out_dir, base + ".ir.json")
-            text = json.dumps(ir, ensure_ascii=False, indent=2) + "\n"
+            outputs.append((base + ".html", render_html.render(ir, project)))
+        elif k == "md":
+            outputs.append((base + ".md", render_md.render(ir)))
         else:
-            _print(f"出力形式 {k} はありません（html, md, ir）", err=True)
-            return EXIT_USAGE
-        with open(p, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        written.append(os.path.relpath(p, project.root_dir).replace(os.sep, "/"))
+            outputs.append((base + ".ir.json", json.dumps(ir, ensure_ascii=False, indent=2) + "\n"))
+    # すべて一時ファイルに書いてから置き換え、途中で失敗しても新旧が混ざらないようにする
+    os.makedirs(out_dir, exist_ok=True)
+    tmps = []
+    try:
+        for name, text in outputs:
+            tmp = os.path.join(out_dir, f".{name}.tmp")
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            tmps.append((tmp, os.path.join(out_dir, name)))
+    except OSError:
+        for tmp, _ in tmps:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        raise
+    written = []
+    for tmp, final in tmps:
+        os.replace(tmp, final)
+        written.append(os.path.relpath(final, project.root_dir).replace(os.sep, "/"))
     if args.json:
         report(doc.issues, args.strict, True, {"built": written})
     else:
@@ -222,7 +242,9 @@ def cmd_diagram_commit(args, project: Project) -> int:
             results.append(res)
             continue
         os.makedirs(os.path.dirname(project.abs(info.svg_rel)), exist_ok=True)
-        os.replace(staging, project.abs(info.svg_rel))
+        with open(project.abs(info.svg_rel), "w", encoding="utf-8") as fh:
+            fh.write(diagrams.clean_svg(text))
+        os.remove(staging)
         diagrams.write_lock(project, info, args.status, model_name)
         res.update(ok=True, status=args.status, svg=info.svg_rel, lock=info.lock_rel)
         results.append(res)
@@ -259,13 +281,17 @@ def cmd_context(args, project: Project) -> int:
         return EXIT_USAGE
     if doc.issues.errors and not args.json:
         _print(f"<!-- 注意: 検証エラーが {len(doc.issues.errors)} 件あります。内容が不完全な可能性があります -->")
-    _print(ctxmod.for_node(doc, node, depth=args.depth, full=args.full, as_json=args.json))
+    _print(ctxmod.for_node(doc, node, depth=args.depth, full=args.full, as_json=args.json,
+                            limit=max(args.limit, 0)))
     return EXIT_OK
 
 
 # ---------------------------------------------------------------------------
 
 def cmd_init(args) -> int:
+    if args.format and not re.fullmatch(FORMAT_IDENT_RE, args.format):
+        _print(f"--format は「名前/版」の形にしてください（例: requirements/v1）: {args.format}", err=True)
+        return EXIT_USAGE
     root = os.path.abspath(args.dir)
     os.makedirs(root, exist_ok=True)
     cfg = os.path.join(root, CONFIG_NAME)
@@ -411,6 +437,17 @@ def cmd_new(args, project: Project) -> int:
         if not fields:
             _print("フォーマットに reference_keys がないため --key は使えません", err=True)
             return EXIT_USAGE
+        prob = inline.key_problem(args.key)
+        if prob:
+            _print(f"参照キー {args.key!r} は使えません: {prob}", err=True)
+            return EXIT_USAGE
+        if args.key in doc.by_key:
+            _print(f"参照キー {args.key} はすでに {doc.by_key[args.key].rel} で使われています", err=True)
+            return EXIT_USAGE
+        prop = ((doc.format.node_schema or {}).get("properties") or {}).get(fields[0]) or {}
+        if isinstance(prop.get("pattern"), str) and not re.search(prop["pattern"], args.key):
+            _print(f"警告: 参照キー {args.key} がフォーマットの形式（{prop['pattern']}）に合いません。validate でエラーになります",
+                   err=True)
         node[fields[0]] = args.key
     for kv in args.set or []:
         if "=" not in kv:
@@ -488,6 +525,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--outline", action="store_true", help="章立てのツリーを出す")
     s.add_argument("--depth", type=int, default=1, help="参照先をたどる段数（既定 1）")
     s.add_argument("--full", action="store_true", help="参照先と逆参照も全文にする")
+    s.add_argument("--limit", type=int, default=ctxmod.DEFAULT_LIMIT,
+                   help=f"参照先・逆参照をそれぞれ何件まで含めるか（既定 {ctxmod.DEFAULT_LIMIT}、0 で無制限）")
     s.add_argument("--json", action="store_true", help="中間表現の形で出す")
     return p
 
@@ -509,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_context(args, project)
         if args.cmd == "new":
             return cmd_new(args, project)
-    except ConfigError as exc:
+    except (ConfigError, PathOutsideProject) as exc:
         _print(str(exc), err=True)
         return EXIT_USAGE
     return EXIT_USAGE

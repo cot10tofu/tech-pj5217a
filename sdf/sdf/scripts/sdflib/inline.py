@@ -41,6 +41,8 @@ def _push_text(out: list, s: str) -> None:
 def is_safe_href(href: str) -> bool:
     h = href.strip()
     low = h.lower()
+    if h.startswith(("//", "\\\\", "/\\", "\\/")):
+        return False  # プロトコル相対（//host/...）は外部リンクなのでスキームを明記させる
     if low.startswith(SAFE_SCHEMES):
         return True
     if ":" in h.split("/")[0].split("?")[0].split("#")[0]:
@@ -138,7 +140,7 @@ def parse(text: str, problems: list | None = None, _depth: int = 0) -> list:
                 href = m.group(2)
                 if not is_safe_href(href):
                     problems.append(Problem("error", "inline.unsafe_link",
-                                            f"このリンク先は使えません: {href}（http, https, mailto, 相対パスのみ）"))
+                                            f"このリンク先は使えません: {href}（http, https, mailto, 相対パスのみ。// で始まるリンクは https: を付けてください）"))
                     out.append({"t": "text", "v": m.group(1)})
                 else:
                     out.append({"t": "link", "href": href, "c": parse(m.group(1), problems, 2)})

@@ -10,6 +10,7 @@ from typing import Any
 
 from . import schemas, yamlio
 from .issues import Issues
+from .config import FORMAT_IDENT_RE, PathOutsideProject
 
 LAYER = 3
 REF_KEYWORD = "x-sdf-ref"
@@ -75,8 +76,21 @@ class Format:
     blocks: dict[str, CustomBlock] = field(default_factory=dict)
 
 
-def _load_data_file(project, rel: str, issues: Issues) -> Any:
-    abs_p = project.abs(rel)
+def _format_path(project, rel: str, dir_rel: str, issues: Issues, ref_file: str | None = None) -> str | None:
+    """フォーマットのファイルは、そのフォーマットのディレクトリの中だけを指せる。"""
+    try:
+        return project.abs(rel, within=dir_rel)
+    except PathOutsideProject:
+        issues.error(LAYER, "format.path_outside",
+                     f"{rel} はフォーマットのディレクトリ（{dir_rel}）の外を指しています",
+                     file=ref_file or rel)
+        return None
+
+
+def _load_data_file(project, rel: str, issues: Issues, dir_rel: str = "", ref_file: str | None = None) -> Any:
+    abs_p = _format_path(project, rel, dir_rel, issues, ref_file)
+    if abs_p is None:
+        return None
     if not os.path.isfile(abs_p):
         issues.error(LAYER, "format.file_missing", f"フォーマットのファイルがありません: {rel}", file=rel)
         return None
@@ -94,6 +108,11 @@ def _load_data_file(project, rel: str, issues: Issues) -> Any:
 def load_format(project, ident: str, issues: Issues) -> Format | None:
     dir_rel = f"{project.formats_dir}/{ident}"
     fmt_rel = f"{dir_rel}/format.yaml"
+    if not re.fullmatch(FORMAT_IDENT_RE, ident) or not project.is_inside(fmt_rel, within=project.formats_dir):
+        issues.error(LAYER, "format.path_outside",
+                     f"フォーマット {ident} は「名前/版」の形で、{project.formats_dir} の中を指してください",
+                     file=project.root_manifest, path=("document", "format"))
+        return None
     if not os.path.isfile(project.abs(fmt_rel)):
         issues.error(LAYER, "format.not_found", f"フォーマット {ident} が見つかりません（{fmt_rel}）",
                      file=project.root_manifest, path=("document", "format"))
@@ -104,13 +123,26 @@ def load_format(project, ident: str, issues: Issues) -> Format | None:
     if not schemas.validate(FORMAT_FILE_SCHEMA, data, issues=issues, layer=LAYER, file=fmt_rel,
                             positions=pos, rule_prefix="format"):
         return None
+    if f"{data['name']}/{data['version']}" != ident:
+        issues.error(LAYER, "format.ident_mismatch",
+                     f"format.yaml の name/version（{data['name']}/{data['version']}）がディレクトリ（{ident}）と違います",
+                     file=fmt_rel, path=("name",), positions=pos)
+        return None
+    for key in ("reference_keys", "display_fields"):
+        seen: set = set()
+        for i, ent in enumerate(data.get(key) or []):
+            if ent["field"] in seen:
+                issues.error(LAYER, "format.field_duplicate", f"{key} にフィールド {ent['field']} が2回あります",
+                             file=fmt_rel, path=(key, i, "field"), positions=pos)
+                return None
+            seen.add(ent["field"])
     fmt = Format(ident=ident, dir_rel=dir_rel, title=data.get("title", ident))
     fmt.reference_fields = [r["field"] for r in data.get("reference_keys", [])]
     fmt.display_fields = data.get("display_fields", [])
     ok = True
     if data.get("node_schema"):
         rel = f"{dir_rel}/{data['node_schema']}"
-        sch = _load_data_file(project, rel, issues)
+        sch = _load_data_file(project, rel, issues, dir_rel, fmt_rel)
         if sch is None or not _check_schema(sch, rel, issues):
             ok = False
         else:
@@ -123,8 +155,8 @@ def load_format(project, ident: str, issues: Issues) -> Format | None:
             continue
         s_rel = f"{dir_rel}/{bdef['schema']}"
         e_rel = f"{dir_rel}/{bdef['expand']}"
-        sch = _load_data_file(project, s_rel, issues)
-        exp = _load_data_file(project, e_rel, issues)
+        sch = _load_data_file(project, s_rel, issues, dir_rel, fmt_rel)
+        exp = _load_data_file(project, e_rel, issues, dir_rel, fmt_rel)
         if sch is None or exp is None or not _check_schema(sch, s_rel, issues):
             ok = False
             continue
@@ -135,12 +167,23 @@ def load_format(project, ident: str, issues: Issues) -> Format | None:
         tpls = {}
         for kind, t_rel0 in (bdef.get("templates") or {}).items():
             t_rel = f"{dir_rel}/{t_rel0}"
+            t_abs = _format_path(project, t_rel, dir_rel, issues, fmt_rel)
+            if t_abs is None:
+                ok = False
+                continue
             try:
-                with open(project.abs(t_rel), encoding="utf-8") as fh:
+                with open(t_abs, encoding="utf-8") as fh:
                     tpls[kind] = fh.read()
             except OSError:
                 issues.error(LAYER, "format.file_missing", f"テンプレートがありません: {t_rel}", file=t_rel)
                 ok = False
+        for rel_, tpl_ in [(e_rel, exp)] + [(f"{dir_rel}/{bdef['templates'][k]}", v) for k, v in tpls.items()]:
+            bad = template_unknown_paths(tpl_, sch)
+            if bad:
+                issues.warning(LAYER, "format.template_unknown_path",
+                               f"{bname} ブロックの schema にないパスを使っています: "
+                               + ", ".join("{{" + b + "}}" for b in bad) + "（タイプミスなら空文字になります）",
+                               file=rel_)
         fmt.blocks[bname] = CustomBlock(bname, sch, exp, tpls)
     return fmt if ok else None
 
@@ -313,6 +356,85 @@ def render_template(tpl: Any, scopes: list, escape=None) -> Any:
                 out_d[k] = render_template(v, scopes, escape)
         return out_d
     return tpl
+
+
+_SPECIAL = {".", "$index", "$number"}
+
+
+def _schema_props(s: dict, root: dict) -> tuple[dict, bool]:
+    """(properties, 開いているか)。開いている＝どんなキーがあるか schema から決められない。"""
+    s = _resolve(s, root)
+    props: dict = dict(s.get("properties") or {})
+    open_ = False
+    for comb in ("allOf", "anyOf", "oneOf"):
+        for sub in s.get(comb) or []:
+            p, o = _schema_props(sub, root)
+            props.update(p)
+            open_ |= o
+    if isinstance(s.get("additionalProperties"), dict) or s.get("patternProperties"):
+        open_ = True
+    if not props and not any(k in s for k in ("type", "items", "enum", "const", "allOf", "anyOf", "oneOf")):
+        open_ = True
+    return props, open_
+
+
+def _schema_at(scopes: list, path: str, root: dict) -> dict | None:
+    """テンプレートのパスが指す schema。見つからなければ None。"""
+    for scope in reversed(scopes):
+        cur = scope
+        found = True
+        for part in path.split("."):
+            s = _resolve(cur, root)
+            props, open_ = _schema_props(s, root)
+            if part in props:
+                cur = props[part]
+            elif part.isdigit() and isinstance(s.get("items"), dict):
+                cur = s["items"]
+            elif open_:
+                cur = {}
+            else:
+                found = False
+                break
+        if found:
+            return cur
+    return None
+
+
+def template_unknown_paths(tpl: Any, schema: dict) -> list[str]:
+    """展開ルール・テンプレートの中で、ブロックの schema にないパスを返す（タイプミスの検出用）。"""
+    unknown: list[str] = []
+
+    def check(path: str, scopes: list) -> dict | None:
+        path = path.strip()
+        if path in _SPECIAL or path.split(".")[0] in _SPECIAL:
+            return {}
+        found = _schema_at(scopes, path, schema)
+        if found is None and path not in unknown:
+            unknown.append(path)
+        return found
+
+    def walk(t: Any, scopes: list) -> None:
+        if isinstance(t, str):
+            for m in _PLACE.finditer(t):
+                check(m.group(1), scopes)
+        elif isinstance(t, list):
+            for x in t:
+                walk(x, scopes)
+        elif isinstance(t, dict):
+            if "$each" in t:
+                seq = check(str(t["$each"]), scopes)
+                item = _resolve(seq, schema).get("items") if isinstance(seq, dict) else None
+                walk(t.get("$do"), scopes + [item if isinstance(item, dict) else {}])
+            elif "$if" in t:
+                check(str(t["$if"]), scopes)
+                walk(t.get("$then"), scopes)
+                walk(t.get("$else"), scopes)
+            else:
+                for v in t.values():
+                    walk(v, scopes)
+
+    walk(tpl, [schema])
+    return unknown
 
 
 def expand_block(cb: CustomBlock, block: dict) -> list:

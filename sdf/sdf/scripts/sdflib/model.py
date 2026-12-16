@@ -137,9 +137,11 @@ def _walk_entries(doc: Document, entries: list, manifest: str, base_path: tuple,
                       file=manifest, path=epath + ("file",), positions=pos)
             continue
         rel = _norm_rel(manifest, entry["file"])
+        if rel is not None and not doc.project.is_inside(rel):
+            rel = None
         if rel is None:
             iss.error(L_STRUCT, "manifest.path_invalid",
-                      f"パス {entry['file']} は使えません（マニフェストからの相対パスで、プロジェクトの外を指さないこと）",
+                      f"パス {entry['file']} は使えません（マニフェストからの相対パスで、プロジェクトの外を指さないこと。シンボリックリンクの先も含む）",
                       file=manifest, path=epath + ("file",), positions=pos)
             continue
         if not rel.endswith((".yaml", ".yml")):
@@ -168,6 +170,8 @@ def _walk_entries(doc: Document, entries: list, manifest: str, base_path: tuple,
             _walk_entries(doc, ch, manifest, epath + ("children",), node, pos, stack)
         elif isinstance(ch, str):
             sub = _norm_rel(manifest, ch)
+            if sub is not None and not doc.project.is_inside(sub):
+                sub = None
             if sub is None:
                 iss.error(L_STRUCT, "manifest.path_invalid", f"パス {ch} は使えません",
                           file=manifest, path=epath + ("children",), positions=pos)
@@ -398,18 +402,23 @@ def _to_ir_block(doc: Document, node: Node, b: dict) -> dict:
 def _check_orphans(doc: Document) -> None:
     proj = doc.project
     used = set(doc.by_rel) | set(doc.manifests) | {CONFIG_NAME}
-    skip_dirs = [proj.formats_dir, proj.output_dir, proj.diagrams_dir] + list(proj.config.get("ignore") or [])
-    skip_dirs = [d.rstrip("/") for d in skip_dirs]
+    # 設定のディレクトリはパスの区切りで判定する（formats-old/ は formats/ に含めない）。ignore は前方一致。
+    skip_dirs = [d.rstrip("/") for d in (proj.formats_dir, proj.output_dir, proj.diagrams_dir)]
+    ignore = [p for p in (proj.config.get("ignore") or []) if p]
+
+    def skipped(rel: str) -> bool:
+        return any(rel == d or rel.startswith(d + "/") for d in skip_dirs) or any(rel.startswith(p) for p in ignore)
+
     for dirpath, dirnames, filenames in os.walk(proj.root_dir):
         rel_dir = os.path.relpath(dirpath, proj.root_dir).replace(os.sep, "/")
         rel_dir = "" if rel_dir == "." else rel_dir
         dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in ("node_modules", "__pycache__")
-                             and not any(((rel_dir + "/" + d).lstrip("/")).startswith(s) for s in skip_dirs))
+                             and not skipped((rel_dir + "/" + d).lstrip("/")))
         for fn in sorted(filenames):
             if fn.startswith(".") or not fn.endswith((".yaml", ".yml")):
                 continue
             rel = (rel_dir + "/" + fn).lstrip("/")
-            if rel in used or any(rel.startswith(s + "/") or rel == s for s in skip_dirs):
+            if rel in used or skipped(rel):
                 continue
             doc.issues.warning(L_STRUCT, "manifest.orphan",
                                f"{rel} はどのマニフェストにも登録されていません（new で登録するか、不要なら削除）",
@@ -418,11 +427,9 @@ def _check_orphans(doc: Document) -> None:
 
 def _collect_keys(doc: Document) -> None:
     fmt = doc.format
-    if not fmt or not fmt.reference_fields:
-        return
     iss = doc.issues
     for node in doc.nodes:
-        if node.data is None:
+        if node.data is None or not fmt:
             continue
         for fld in fmt.reference_fields:
             if fld not in node.data:
@@ -454,6 +461,32 @@ def _collect_keys(doc: Document) -> None:
             if b.get("name") and "anchor" not in b:
                 b["anchor"] = f"{node.anchor}--{b['name']}"
         node.names = {b["name"]: b["anchor"] for b in node.blocks if b.get("name")}
+    _check_anchors(doc)
+
+
+def _check_anchors(doc: Document) -> None:
+    """HTML の id と Markdown のアンカーになる値が文書全体で一意かを確かめる。
+
+    参照キーのないノードはパスからアンカーを作る（x/y.yaml と x-y.yaml はどちらも n-x-y）ため、
+    パス由来・キー由来・ブロック名由来のアンカーがぶつかることがある。
+    """
+    seen: dict[str, str] = {}
+    for node in doc.nodes:
+        items = []
+        if node.data is not None and getattr(node, "anchor", None):
+            key_path = (doc.format.reference_fields[0],) if node.keys and doc.format else ()
+            items.append((node.anchor, key_path, f"ノード {node.rel}"))
+        for b in node.blocks:
+            if b.get("anchor") and b.get("name"):
+                items.append((b["anchor"], tuple(b.get("src_path") or ()) + ("name",), f"{node.rel} のブロック {b['name']}"))
+        for anchor, path, label in items:
+            low = anchor
+            if low in seen:
+                doc.issues.error(L_REF, "ref.anchor_duplicate",
+                                 f"アンカー {anchor} が {seen[low]} と重複しています。参照キーを付けるか、ファイル名かブロック名を変えてください",
+                                 file=node.rel, path=path, positions=node.positions)
+            else:
+                seen[low] = label
 
 
 def _structured_refs(doc: Document, node: Node) -> None:

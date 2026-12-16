@@ -28,10 +28,10 @@ Python 3.10 以上が必要。依存（ruamel.yaml, fastjsonschema）は同梱�
 | `$SDF init [DIR] --title T [--format 名前/版]` | 設定ファイルとルートマニフェストを作る |
 | `$SDF new PATH --title T [--parent FILE] [--after FILE] [--section] [--key K] [--set f=v]` | ノードを作りマニフェストに登録する |
 | `$SDF validate [--json] [--strict]` | 5層の検証 |
-| `$SDF build [--to html,md,ir] [--strict]` | 出力（検証エラーがあれば出力しない） |
+| `$SDF build [--to html,md,ir] [--strict] [--out DIR] [--name N]` | 出力（検証エラーがあれば出力しない。知らない形式はどれも出さずに終了コード 2） |
 | `$SDF diagram pending [--json] [--no-rules]` | 作り直しが必要な図と変換ルールを出す |
 | `$SDF diagram commit ID... / --all [--model M]` | SVG をチェックしてロックファイルに記録する |
-| `$SDF context --outline` / `$SDF context KEY [--depth N] [--full] [--json]` | 作業に必要な部分だけを出す |
+| `$SDF context --outline` / `$SDF context KEY [--depth N] [--full] [--limit N] [--json]` | 作業に必要な部分だけを出す（逆参照は既定で20件まで。`--limit 0` で全件） |
 
 終了コード: 0 = 成功、1 = 検証エラー（`--strict` なら警告も）、2 = 使い方の誤り・設定がない。
 

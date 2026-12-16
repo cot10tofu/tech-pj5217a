@@ -24,13 +24,14 @@
 | `formats_dir` | `formats` | フォーマットの置き場所 |
 | `output_dir` | `build` | build の出力先 |
 | `diagrams_dir` | `diagrams` | SVG とロックファイルの置き場所 |
-| `theme` | null | 追加の CSS（標準テーマの後に読み込む） |
-| `svg_rules_override` | null | SVG 変換ルールのスタイル上書き（Markdown）。`diagram pending` が標準ルールの後に出す |
+| `theme` | null | 追加の CSS（標準テーマの後に読み込む）。プロジェクト内のファイルに限る |
+| `svg_rules_override` | null | SVG 変換ルールのスタイル上書き（Markdown）。`diagram pending` が標準ルールの後に出す。プロジェクト内のファイルに限る |
 | `diagram_model` | null | `diagram commit` でロックに記録するモデル名の既定値 |
 | `ignore` | [] | 孤立ファイル検出から外すパス（前方一致） |
 | `mermaid_cdn` | mermaid@13.0.0 | `{url, integrity}`。HTML の「Mermaidで描画」で読み込む mermaid.js |
 
-パスはすべて設定ファイルからの相対パス。
+パスはすべて設定ファイルからの相対パス。`..` でプロジェクトの外に出るパス、絶対パス、プロジェクトの外を指すシンボリックリンクは設定エラー（終了コード 2）になる。
+マニフェストの `file`・`children` やフォーマットのファイルも同じで、シンボリックリンクはたどった先で判定する。
 
 ## マニフェスト
 
@@ -64,7 +65,7 @@ children:
 - 章も通常のノード（慣例で `_section.yaml`）。その下に子ノードやサブマニフェストをぶら下げる。
 - ワイルドカードは使わない。ファイル分割の粒度はフォーマットが決める。
 - ファイルがない、同じファイルが2か所に登録されている、マニフェストが循環している → エラー。
-- どのマニフェストからも参照されない `.yaml` → 孤立ファイルとして警告（`formats/`、`diagrams/`、`build/`、`.` で始まるもの、`ignore` は除く）。
+- どのマニフェストからも参照されない `.yaml` → 孤立ファイルとして警告（`formats/`、`diagrams/`、`build/` の中、`.` で始まるもの、`ignore` は除く。`formats/` などはディレクトリ単位で比べるので `formats-old/` は除かない）。
 
 ## ノード
 
@@ -122,7 +123,7 @@ blocks:
 | --- | --- |
 | `**太字**` | 太字（入れ子不可） |
 | `` `コード` `` | インラインコード |
-| `[表示](URL)` | リンク。URL は http・https・mailto・相対パス・`#アンカー` のみ |
+| `[表示](URL)` | リンク。URL は http・https・mailto・相対パス・`#アンカー` のみ（`//` や `\\` で始まるものは不可） |
 | `[[キー]]` | 参照（表示は参照先のタイトル） |
 | `[[キー\|表示]]` | 表示テキストを指定した参照 |
 | `[[キー#ローカル名]]` | ブロック参照（表示は「タイトル#ローカル名」） |
@@ -138,6 +139,7 @@ blocks:
 - キーを持たないノードは参照できない（参照したいならフォーマットでキーを付ける）。
 - 構造化参照: フォーマットのスキーマで `"x-sdf-ref": true` を付けたフィールドの値も参照として検証し、表示フィールドならリンクにする。
 - アンカー: ノードは参照キー（なければパスから `n-…` を自動生成）、ブロックは `<ノードのアンカー>--<ローカル名>`。
+  アンカーが重なる（例: キー `A--b` のノードと、キー `A` のノードのブロック `b`）とエラー（`ref.anchor_duplicate`）。
 - 逆参照: build 時に全参照を集計し、各ノードの末尾に「この項目を参照している箇所」を出す（自分自身は除く）。
 
 ## 検証（validate）
@@ -148,9 +150,9 @@ blocks:
 | --- | --- | --- |
 | 1. YAML構文 | YAML 1.2 として読めるか。アンカー・エイリアス・タグ禁止、1ファイル1文書、キー重複禁止 | `yaml.syntax` `yaml.anchor` `yaml.alias` `yaml.tag` `yaml.duplicate_key` `yaml.multiple_documents` |
 | 2. SDF構造 | マニフェストとファイルの整合、ノードと基本ブロックの形、インライン記法 | `manifest.file_missing` `manifest.duplicate` `manifest.cycle` `manifest.orphan`（警告） `manifest.path_invalid` `node.*` `block.*` `inline.*` |
-| 3. フォーマット | フォーマットの読み込み、ノードのフィールド、独自ブロックの形と展開結果 | `format.not_found` `format.<スキーマのルール>` `format.expand_invalid` |
-| 4. 参照 | 参照キーの形・一意性、リンク切れ | `ref.key_duplicate` `ref.key_invalid` `ref.broken` `ref.broken_local` `ref.cross_document`（警告） |
-| 5. 図 | SVG の安全性、ラベルの存在、ハッシュの照合 | `svg.*` `diagram.pending`（警告） `diagram.stale`（警告） `diagram.fallback`（警告） |
+| 3. フォーマット | フォーマットの読み込み、ノードのフィールド、独自ブロックの形と展開結果 | `format.not_found` `format.path_outside` `format.ident_mismatch` `format.field_duplicate` `format.<スキーマのルール>` `format.expand_invalid` `format.template_unknown_path`（警告） |
+| 4. 参照 | 参照キーの形・一意性、リンク切れ | `ref.key_duplicate` `ref.key_invalid` `ref.anchor_duplicate` `ref.broken` `ref.broken_local` `ref.cross_document`（警告） |
+| 5. 図 | SVG の安全性、ラベルの存在、ハッシュの照合 | `svg.*` `diagram.lock_invalid` `diagram.pending`（警告） `diagram.stale`（警告） `diagram.fallback`（警告） |
 
 スキーマ由来のルール名は `<接頭辞>.<JSON Schema のキーワード>`（例: `block.required`、`format.enum`）。
 スキーマ検証は1つの対象につき最初の1件だけを報告する（ブロックは1つずつ検証するので、ブロックごとに1件）。
@@ -183,6 +185,8 @@ status: auto               # auto / reviewed / fallback
 
 - 図の状態: SVG もロックもない・ハッシュ不一致で SVG がない → pending、ハッシュ不一致で前回の SVG がある → stale、fallback と記録 → fallback。
 - 変換ルールの版が上がっても、Mermaid のソースが変わらない限り作り直しの対象にはならない。
+- ロックの `diagram` が図の ID と違う、`status` が上の3つ以外、`source_hash` が `sha256:` と16進64桁でない → エラー（`diagram.lock_invalid`）。そのロックはないものとして扱う。
+- `diagram commit` は SVG の `<metadata>` を取り除いてから確定し、ステージングのファイルを消す。
 
 ## 中間表現（IR）
 

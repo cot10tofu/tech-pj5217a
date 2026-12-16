@@ -103,6 +103,20 @@ class DiagramInfo:
         return "ok" if fresh else "stale"
 
 
+LOCK_STATUSES = ("auto", "reviewed", "fallback")
+
+
+def lock_problem(data: dict, diagram_id: str) -> str | None:
+    """ロックは「この SVG はこのソースから確定した」という記録なので、形と対応を確かめる。"""
+    if data.get("diagram") != diagram_id:
+        return f"diagram が {data.get('diagram')!r} で、図 {diagram_id} と一致しません"
+    if data.get("status") not in LOCK_STATUSES:
+        return f"status は {', '.join(LOCK_STATUSES)} のどれかにしてください（{data.get('status')!r}）"
+    if not isinstance(data.get("source_hash"), str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", data["source_hash"]):
+        return "source_hash は sha256:（64桁の16進数）の形にしてください"
+    return None
+
+
 def collect(doc) -> list[DiagramInfo]:
     proj = doc.project
     ddir = proj.diagrams_dir
@@ -119,10 +133,18 @@ def collect(doc) -> list[DiagramInfo]:
                 iss = Issues()
                 data, _ = yamlio.load_file(proj.abs(lock_rel), lock_rel, iss)
                 if isinstance(data, dict):
-                    lock = data
+                    prob = lock_problem(data, did)
+                    if prob:
+                        doc.issues.error(5, "diagram.lock_invalid",
+                                         f"ロックファイルの中身が正しくありません（{prob}）。図 {did} は SVG がないものとして扱います",
+                                         file=lock_rel)
+                    else:
+                        lock = data
                 else:
                     for i in iss.items:
                         doc.issues.items.append(i)
+                    if not iss.items:
+                        doc.issues.error(5, "diagram.lock_invalid", "ロックファイルの中身が正しくありません", file=lock_rel)
             svg_rel = f"{ddir}/{stem}.svg"
             out.append(DiagramInfo(did, node, b, stem, source_hash(b["source"]), svg_rel, lock_rel,
                                    f"{ddir}/staging/{stem}.svg", lock, os.path.isfile(proj.abs(svg_rel))))
@@ -334,6 +356,17 @@ def _yaml_scalar(v: str) -> str:
     if re.fullmatch(r"[A-Za-z0-9_.:/#-]+", v) and not re.fullmatch(r"[0-9.]+|true|false|null|yes|no|on|off", v, re.I):
         return v
     return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def clean_svg(text: str) -> str:
+    """<metadata> を取り除いた SVG を返す。commit で保存するときと、中間表現に入れるときに使う。"""
+    ET.register_namespace("", SVG_NS)
+    ET.register_namespace("xlink", XLINK_NS)
+    root = ET.fromstring(text)
+    if not any(_local(el.tag) == (SVG_NS, "metadata") for el in root.iter()):
+        return text
+    _strip_metadata(root)
+    return ET.tostring(root, encoding="unicode") + "\n"
 
 
 def embed_svg(text: str, prefix: str) -> str:

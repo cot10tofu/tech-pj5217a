@@ -39,7 +39,11 @@ blocks:                                # 独自ブロック（任意）
       markdown: blocks/acceptance.md
 ```
 
-パスはすべて `format.yaml` のあるディレクトリからの相対パス。
+パスはすべて `format.yaml` のあるディレクトリからの相対パス。フォーマットのディレクトリの外を指すパス（`..` やシンボリックリンク）はエラー（`format.path_outside`）。
+
+- `name`・`version` はディレクトリ名（`formats/<名前>/<版>/`）と一致させる。違うとエラー（`format.ident_mismatch`）。
+  名前と版に使えるのは英数字・`_`・`-`・`.`（先頭に `.` は不可）。
+- `reference_keys`・`display_fields` に同じフィールドを2回書くとエラー（`format.field_duplicate`）。
 
 ## 参照キー
 
@@ -129,6 +133,9 @@ JSON Schema（draft-04/06/07 の範囲。検証には fastjsonschema を使う�
 `templates.html`・`templates.markdown` を置くと、その出力形式では展開結果の代わりにテンプレートを使う。
 テンプレートは文字列で、`{{パス}}` が置き換わる（HTML では値がエスケープされる）。`$each`・`$if` は使えない。
 中間表現と、テンプレートのない出力形式では展開結果が使われる。
+
+展開ルールとテンプレートの `{{パス}}` がブロックのスキーマの `properties` にない名前を指すと警告（`format.template_unknown_path`）。
+打ち間違いで空欄のまま出力されるのを防ぐため。`.`・`$index`・`$number` と、`$each` の要素の中の名前はスキーマの `items` で確かめる。
 
 ## 版を上げるとき
 

@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import copy
 import os
+import xml.etree.ElementTree as ET
 
 from . import __version__
-from .diagrams import DiagramInfo, collect
+from .diagrams import DiagramInfo, clean_svg, collect
 
 IR_VERSION = 1
 
@@ -67,8 +68,8 @@ def node_ir(node, diagram_map: dict | None = None, include_svg: bool = True, pro
                 if include_svg and state in ("ok", "stale") and project is not None:
                     try:
                         with open(project.abs(info.svg_rel), encoding="utf-8") as fh:
-                            svg = fh.read()
-                    except OSError:
+                            svg = clean_svg(fh.read())
+                    except (OSError, ET.ParseError):
                         svg = None
                 if include_svg:
                     cb["svg"] = svg

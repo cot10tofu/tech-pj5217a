@@ -50,28 +50,48 @@ def _refs_of(node: Node, doc: Document) -> list[Node]:
     return out
 
 
-def gather(doc: Document, target: Node, depth: int = 1) -> list[tuple[Node, str, int]]:
-    """[(ノード, 役割, 段数)]。役割は target / ancestor / reference / backref。"""
+DEFAULT_LIMIT = 20
+
+
+def gather(doc: Document, target: Node, depth: int = 1, limit: int = DEFAULT_LIMIT
+           ) -> tuple[list[tuple[Node, str, int]], dict[str, int]]:
+    """([(ノード, 役割, 段数)], {役割: 省いた件数})。役割は target / ancestor / reference / backref。
+
+    参照先と逆参照はそれぞれ limit 件まで（0 なら無制限）。近い段・文書順のものから含める。
+    """
     items: list[tuple[Node, str, int]] = [(target, "target", 0)]
+    omitted = {"reference": 0, "backref": 0}
     seen = {target.rel}
     for a in target.ancestors():
         items.append((a, "ancestor", 0))
         seen.add(a.rel)
+    count = 0
     frontier = [target]
     for d in range(1, depth + 1):
         nxt = []
         for n in frontier:
             for r in _refs_of(n, doc):
-                if r.rel not in seen:
-                    seen.add(r.rel)
-                    items.append((r, "reference", d))
-                    nxt.append(r)
+                if r.rel in seen:
+                    continue
+                seen.add(r.rel)
+                if limit and count >= limit:
+                    omitted["reference"] += 1
+                    continue
+                count += 1
+                items.append((r, "reference", d))
+                nxt.append(r)
         frontier = nxt
+    count = 0
     for b in target.referenced_by:
-        if b.rel not in seen:
-            seen.add(b.rel)
-            items.append((b, "backref", 1))
-    return items
+        if b.rel in seen:
+            continue
+        seen.add(b.rel)
+        if limit and count >= limit:
+            omitted["backref"] += 1
+            continue
+        count += 1
+        items.append((b, "backref", 1))
+    return items, omitted
 
 
 _ROLE_JA = {"target": "対象", "ancestor": "上位の章", "reference": "参照先", "backref": "逆参照"}
@@ -110,10 +130,12 @@ def node_markdown(n: Node, doc: Document, full: bool) -> str:
     return "\n\n".join(parts)
 
 
-def for_node(doc: Document, target: Node, depth: int = 1, full: bool = False, as_json: bool = False) -> str:
-    items = gather(doc, target, depth)
+def for_node(doc: Document, target: Node, depth: int = 1, full: bool = False, as_json: bool = False,
+             limit: int = DEFAULT_LIMIT) -> str:
+    items, omitted = gather(doc, target, depth, limit)
     if as_json:
-        out = {"target": target.key or target.rel, "depth": depth, "full": full, "included": [], "nodes": []}
+        out = {"target": target.key or target.rel, "depth": depth, "full": full, "limit": limit,
+               "omitted": omitted, "included": [], "nodes": []}
         for n, role, d in items:
             out["included"].append({"role": role, "path": n.rel, "key": n.key, "title": n.title,
                                     "depth": d, "reason": _reason(n, role, d, target)})
@@ -128,6 +150,9 @@ def for_node(doc: Document, target: Node, depth: int = 1, full: bool = False, as
     for n, role, d in items:
         key = f"{n.key} " if n.key else ""
         lines.append(f"- {_ROLE_JA[role]}: {key}{n.title}（`{n.rel}`）— {_reason(n, role, d, target)}")
+    for role in ("reference", "backref"):
+        if omitted[role]:
+            lines.append(f"- {_ROLE_JA[role]}: 他 {omitted[role]} 件（上限 {limit} 件。--limit で増やせます）")
     chain = " > ".join(a.title for a in target.ancestors())
     lines += ["", "## 対象", ""]
     if chain:
