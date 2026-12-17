@@ -1,11 +1,12 @@
 # SDF（構造化ドキュメントフレームワーク）
 
 YAML を正本とする構造化ドキュメントを、検証して HTML・Markdown・中間表現（JSON）に出力する仕組みです。
-Claude Code のスキル `sdf/` として動きます。設計の元は Notion の「SDF 構造化ドキュメントフレームワーク 設計仕様」です。
+Claude Code のスキル `sdf/` として動きます。設計仕様は [docs/spec.md](docs/spec.md) にあります。
 
 ## 構成
 
 ```
+docs/spec.md              設計仕様
 sdf/                      Claude Code スキル（~/.claude/skills/sdf や .claude/skills/sdf に置く）
   SKILL.md                Claude が読む手順書
   references/             document-model.md / format-guide.md / svg-rules.md
